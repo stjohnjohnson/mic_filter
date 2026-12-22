@@ -244,6 +244,17 @@ impl AudioEngine {
         let mut guard = self.running.lock();
         if let Some(mut running) = guard.take() {
             running.stop.store(true, Ordering::SeqCst);
+            // CPAL's CoreAudio disconnect listener can retain explicitly chosen
+            // streams after their handles are dropped. Stop callbacks explicitly
+            // so old devices cannot keep capturing/playing after a restart.
+            for stream in [&running._input, &running._output]
+                .into_iter()
+                .chain(running._monitor.iter())
+            {
+                if let Err(error) = stream.pause() {
+                    tracing::warn!(%error, "failed to pause audio stream during shutdown");
+                }
+            }
             if let Some(handle) = running.proc_handle.take() {
                 let _ = handle.join();
             }
@@ -264,3 +275,6 @@ impl Drop for AudioEngine {
         self.stop();
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;

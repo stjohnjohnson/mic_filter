@@ -147,8 +147,22 @@ Audio I/O uses **cpal** (WASAPI on Windows) with lock-free **ringbuf** queues an
 
 ## Prerequisites
 
-1. [Rust](https://rustup.rs/) (1.85+ recommended)
-2. [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free)
+For building from source:
+
+1. Current stable [Rust](https://rustup.rs/). The locked dependencies require at
+   least Rust 1.88; the older 1.85 recommendation is no longer sufficient.
+2. On Windows, Microsoft's **Desktop development with C++** workload, including
+   MSVC and the Windows SDK. Rustup can offer to install these prerequisites.
+3. On macOS, Xcode or its command-line tools (`xcode-select --install`).
+
+Rustup installs `cargo`, which downloads and compiles the dependencies listed in
+`Cargo.toml`. Keep `Cargo.lock` and use `--locked` to preserve their versions.
+There is no separate RNNoise library or model download.
+
+For sending processed audio to other apps on Windows, also install
+[VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (donationware). The driver
+is not needed to compile the app. A downloaded Windows executable does not
+require Rust or the C++ build tools.
 
 ### Windows audio routing
 
@@ -161,13 +175,100 @@ Audio I/O uses **cpal** (WASAPI on Windows) with lock-free **ringbuf** queues an
 
 ## Build & run
 
-```powershell
-cd C:\Users\erike\Rust\mic_filter
-cargo run --release
+### macOS development
+
+Install Rust using the official rustup installer:
+
+```sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+sh /tmp/rustup-init.sh
+source "$HOME/.cargo/env"
+rustc --version
+cargo --version
 ```
+
+From this repository, run the checks and launch the development app:
+
+```sh
+cargo test --locked
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+./scripts/run-macos.sh
+```
+
+An additional macOS hardware regression test checks that stopped streams do
+not leave audio callbacks running across restarts. It uses the default mic and
+playback device with output muted, and is skipped by the normal test suite and
+CI. To run it explicitly (microphone permission is required):
+
+```sh
+cargo test --locked stopped_devices_do_not_keep_delivering_audio_after_restart -- --ignored
+```
+
+The launcher builds an optimized executable and packages it as
+`target/release/Mic Processor.app`, including a microphone permission description
+and a local ad-hoc signature. It opens the bundle, which can also be launched
+from Finder. Allow microphone access when macOS asks. Close the app before
+rebuilding it. This is a local development bundle, not a notarized distribution.
+
+For the first audio test, connect headphones, choose your physical mic as
+**Input**, and choose the headphone device as **Output**. The main output always
+receives processed audio; it does not require **Mic Test**. When output and
+monitor are the same device, the separate monitor stream is disabled, so
+record-and-replay is unavailable on that route. Keep auto-start disabled until
+the correct devices are selected. Avoid routing the mic into nearby speakers.
+
+This direct headphone test does not create a virtual microphone for other Mac
+apps. That requires a separately installed virtual audio device and routing it
+as the main output, with headphones as the monitor. The Windows VB-CABLE setup
+below remains the intended deployment path.
+
+macOS settings are stored in:
+
+`~/Library/Application Support/com.mic-processor.mic-processor/config.toml`
+
+### Windows from source
+
+Copy or clone the repository onto Windows, install the prerequisites above,
+then run these commands in PowerShell from the directory containing `Cargo.toml`:
+
+```powershell
+rustc --version
+cargo --version
+cargo test --locked
+cargo build --release --locked
+.\target\release\mic_filter.exe
+```
+
+The optimized executable is `target\release\mic_filter.exe`. These commands
+build for the Windows machine's native architecture. The GitHub Actions build
+below explicitly targets Intel/AMD x64.
 
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
+
+### Download a Windows build from GitHub Actions
+
+The **Windows build** workflow runs on pushes to `main`, pull requests targeting
+`main`, and manual dispatch after the workflow is on the default branch. It
+checks formatting, runs Clippy and the hardware-independent tests, then builds
+an optimized `x86_64-pc-windows-msvc` executable on a Windows runner with MSVC
+and the Windows SDK installed.
+
+1. Open this fork's [Actions page](https://github.com/stjohnjohnson/mic_filter/actions).
+2. Select **Windows build**, then a successful run for the commit you want.
+3. Download **mic-filter-windows-x64** from the run's **Artifacts** section
+   while signed into GitHub. Artifacts are retained for 30 days.
+4. Extract the archive on an Intel/AMD Windows 10 or 11 PC and launch
+   `mic_filter.exe`.
+5. Install VB-CABLE separately and follow **Windows audio routing** above:
+   physical mic → app → **CABLE Input**, then select **CABLE Output** as the
+   microphone in Discord/Zoom.
+
+The artifact contains the executable and this README. It is an unsigned app,
+not an installer, and does not install drivers or configure audio devices.
+CI validates the build and tests; it does not test a real microphone, tray, or
+VB-CABLE route. Those still need a Windows hardware check.
 
 ### Mic test (monitor)
 
@@ -312,7 +413,8 @@ plan.md
 
 - Acoustic echo cancellation
 - VST hosting
-- Cross-platform polish (Windows-first; cpal may work elsewhere but is untested)
+- Full cross-platform polish (Windows-first; macOS has a local development
+  launcher and supports direct headphone testing)
 - Automatic VB-Cable install
 
 ## Adding a new built-in filter
