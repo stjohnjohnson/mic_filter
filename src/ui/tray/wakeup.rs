@@ -41,6 +41,70 @@ impl WindowWakeup {
     }
 }
 
+/// Windows suppresses ordinary redraws for hidden windows. A UI-thread timer
+/// keeps output activity refreshing through the same paint wakeup as menu events.
+pub(super) struct HiddenWindowTimer {
+    #[cfg(windows)]
+    hwnd: isize,
+    #[cfg(windows)]
+    timer: usize,
+}
+
+impl HiddenWindowTimer {
+    pub(super) fn new(_wakeup: &WindowWakeup) -> Self {
+        Self {
+            #[cfg(windows)]
+            hwnd: _wakeup.hwnd,
+            #[cfg(windows)]
+            timer: 0,
+        }
+    }
+
+    pub(super) fn set_hidden(&mut self, _hidden: bool) {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
+            if self.hwnd == 0 {
+                return;
+            }
+            if _hidden && self.timer == 0 {
+                // SAFETY: this is the UI thread and the root window is live.
+                self.timer = unsafe { SetTimer(self.hwnd as _, 0, 100, Some(wake_hidden_window)) };
+                if self.timer == 0 {
+                    tracing::warn!("could not start hidden tray activity timer");
+                }
+            } else if !_hidden && self.timer != 0 {
+                // SAFETY: only removes the timer this instance owns.
+                unsafe {
+                    KillTimer(self.hwnd as _, self.timer);
+                }
+                self.timer = 0;
+            }
+        }
+    }
+}
+
+impl Drop for HiddenWindowTimer {
+    fn drop(&mut self) {
+        self.set_hidden(false);
+    }
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn wake_hidden_window(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    _message: u32,
+    _timer: usize,
+    _time: u32,
+) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_PAINT};
+    // SAFETY: Windows supplies this window handle while dispatching its timer.
+    // Posting does not show the window or re-enter the egui update.
+    unsafe {
+        PostMessageW(hwnd, WM_PAINT, 0, 0);
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
@@ -75,6 +139,18 @@ mod tests {
             ctx: egui::Context::default(),
             hwnd: hwnd as isize,
         };
+        let mut timer = HiddenWindowTimer::new(&wakeup);
+        timer.set_hidden(true);
+        assert_ne!(timer.timer, 0);
+        let timer_id = timer.timer;
+        timer.set_hidden(true);
+        assert_eq!(timer.timer, timer_id, "do not allocate a timer each frame");
+        // Exercise the callback without sleeping for a real timer interval.
+        unsafe {
+            wake_hidden_window(hwnd, 0, timer_id, 0);
+        }
+        timer.set_hidden(false);
+        assert_eq!(timer.timer, 0);
         wakeup.wake();
         // SAFETY: MSG accepts an all-zero initialization. The HWND is live and
         // owned by this thread; remove only its posted paint message.

@@ -3,6 +3,7 @@
 mod audio;
 mod config;
 mod dsp;
+mod icons;
 mod ui;
 
 use std::rc::Rc;
@@ -53,7 +54,7 @@ fn main() -> eframe::Result<()> {
             ..Default::default()
         },
         Box::new(move |cc| {
-            let tray = TrayController::new(cc);
+            let tray = TrayController::new(cc, &state);
             Ok(Box::new(MicProcessorApp::new(state, tray)))
         }),
     )

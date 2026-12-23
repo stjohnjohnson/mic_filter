@@ -1,14 +1,89 @@
 use super::AppState;
 use super::window::WindowState;
+use crate::icons::{TrayVisual, tray_png};
 use eframe::egui;
 use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
+mod status;
 mod wakeup;
 
+use status::{OutputActivityTracker, TrayStatus};
+
+/// Cache only successful native updates. Failed resources retry independently.
+struct NativeUpdate<T> {
+    applied: T,
+    retry_at: Option<Instant>,
+}
+
+impl<T: PartialEq> NativeUpdate<T> {
+    fn new(applied: T) -> Self {
+        Self {
+            applied,
+            retry_at: None,
+        }
+    }
+
+    fn needs_update(&self, desired: &T, now: Instant) -> bool {
+        &self.applied != desired && self.retry_at.is_none_or(|retry| now >= retry)
+    }
+
+    fn succeeded(&mut self, applied: T) {
+        self.applied = applied;
+        self.retry_at = None;
+    }
+
+    /// Returns true only when beginning a new failure episode.
+    fn failed(&mut self, now: Instant) -> bool {
+        let first = self.retry_at.is_none();
+        self.retry_at = Some(now + Duration::from_secs(1));
+        first
+    }
+}
+
+struct TrayImages {
+    stopped: Icon,
+    muted: Icon,
+    running: Icon,
+    active: Icon,
+}
+
+impl TrayImages {
+    fn new() -> Self {
+        let load = |visual| {
+            let image = image::load_from_memory(tray_png(visual))
+                .expect("embedded tray PNG")
+                .into_rgba8();
+            Icon::from_rgba(image.to_vec(), image.width(), image.height()).expect("tray icon")
+        };
+        Self {
+            stopped: load(TrayVisual::Stopped),
+            muted: load(TrayVisual::Muted),
+            running: load(TrayVisual::Running),
+            active: load(TrayVisual::Active),
+        }
+    }
+
+    fn get(&self, visual: TrayVisual) -> Icon {
+        match visual {
+            TrayVisual::Stopped => &self.stopped,
+            TrayVisual::Muted => &self.muted,
+            TrayVisual::Running => &self.running,
+            TrayVisual::Active => &self.active,
+        }
+        .clone()
+    }
+}
+
 pub(crate) struct TrayController {
-    _icon: Option<TrayIcon>,
+    hidden_timer: wakeup::HiddenWindowTimer,
+    icon: Option<TrayIcon>,
+    activity: OutputActivityTracker,
+    images: TrayImages,
+    applied_image: NativeUpdate<TrayVisual>,
+    applied_tooltip: NativeUpdate<String>,
     events: Receiver<MenuEvent>,
     show: MenuId,
     start: MenuId,
@@ -21,9 +96,10 @@ pub(crate) struct TrayController {
 }
 
 impl TrayController {
-    pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub(crate) fn new(cc: &eframe::CreationContext<'_>, state: &AppState) -> Self {
         let (sender, events) = mpsc::channel();
         let wakeup = wakeup::WindowWakeup::new(cc);
+        let hidden_timer = wakeup::HiddenWindowTimer::new(&wakeup);
         MenuEvent::set_event_handler(Some(move |event| {
             if sender.send(event).is_ok() {
                 wakeup.wake();
@@ -48,12 +124,13 @@ impl TrayController {
             &PredefinedMenuItem::separator(),
             &quit,
         ]);
-        let (rgba, w, h) = make_tray_icon_rgba();
-        let icon = Icon::from_rgba(rgba, w, h).expect("tray icon");
+        let mut activity = OutputActivityTracker::default();
+        let status = TrayStatus::from_state(state, &mut activity, Instant::now());
+        let images = TrayImages::new();
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Mic Processor")
-            .with_icon(icon)
+            .with_tooltip(status.tooltip())
+            .with_icon(images.get(status.visual))
             .build()
             .map_err(|error| {
                 tracing::warn!(%error, "tray unavailable; keeping the settings window accessible");
@@ -61,7 +138,12 @@ impl TrayController {
             })
             .ok();
         Self {
-            _icon: icon,
+            hidden_timer,
+            icon,
+            activity,
+            images,
+            applied_image: NativeUpdate::new(status.visual),
+            applied_tooltip: NativeUpdate::new(status.tooltip()),
             events,
             show: show.id().clone(),
             start: start.id().clone(),
@@ -75,7 +157,40 @@ impl TrayController {
     }
 
     pub(crate) fn is_available(&self) -> bool {
-        self._icon.is_some()
+        self.icon.is_some()
+    }
+
+    pub(super) fn set_hidden(&mut self, hidden: bool) {
+        self.hidden_timer.set_hidden(hidden);
+    }
+
+    pub(super) fn sync_status(&mut self, state: &AppState) {
+        let now = Instant::now();
+        let status = TrayStatus::from_state(state, &mut self.activity, now);
+        let Some(icon) = &self.icon else {
+            return;
+        };
+        if self.applied_image.needs_update(&status.visual, now) {
+            match icon.set_icon(Some(self.images.get(status.visual))) {
+                Ok(()) => self.applied_image.succeeded(status.visual),
+                Err(error) => {
+                    if self.applied_image.failed(now) {
+                        tracing::warn!(%error, "could not update tray icon; will retry");
+                    }
+                }
+            }
+        }
+        let tooltip = status.tooltip();
+        if self.applied_tooltip.needs_update(&tooltip, now) {
+            match icon.set_tooltip(Some(&tooltip)) {
+                Ok(()) => self.applied_tooltip.succeeded(tooltip),
+                Err(error) => {
+                    if self.applied_tooltip.failed(now) {
+                        tracing::warn!(%error, "could not update tray tooltip; will retry");
+                    }
+                }
+            }
+        }
     }
 
     fn sync_profiles(&mut self, state: &AppState) {
@@ -130,26 +245,4 @@ impl TrayController {
             }
         }
     }
-}
-
-/// Tiny generated tray icon (16x16 teal circle).
-fn make_tray_icon_rgba() -> (Vec<u8>, u32, u32) {
-    let size = 16u32;
-    let mut rgba = vec![0u8; (size * size * 4) as usize];
-    let cx = 7.5f32;
-    let cy = 7.5f32;
-    for y in 0..size {
-        for x in 0..size {
-            let dx = x as f32 - cx;
-            let dy = y as f32 - cy;
-            let i = ((y * size + x) * 4) as usize;
-            if dx * dx + dy * dy <= 6.5 * 6.5 {
-                rgba[i] = 0x2E;
-                rgba[i + 1] = 0xCC;
-                rgba[i + 2] = 0xB0;
-                rgba[i + 3] = 0xFF;
-            }
-        }
-    }
-    (rgba, size, size)
 }
