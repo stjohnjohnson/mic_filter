@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use atomic_float::AtomicF32;
 
@@ -9,6 +9,7 @@ pub struct LevelMeters {
     pub output_peak: AtomicF32,
     pub input_hold: AtomicF32,
     pub output_hold: AtomicF32,
+    output_activity_pending: AtomicBool,
 }
 
 impl LevelMeters {
@@ -24,6 +25,21 @@ impl LevelMeters {
     pub fn push_output(&self, samples: &[f32]) {
         let peak = samples.iter().fold(0.0f32, |a, &s| a.max(s.abs()));
         self.store_peak(&self.output_peak, &self.output_hold, peak);
+        // -50 dBFS. Latch bursts independently of the visible meters' decay.
+        if samples
+            .iter()
+            .any(|s| s.is_finite() && s.abs() >= 0.003_162_277_7)
+        {
+            self.output_activity_pending.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn take_output_activity(&self) -> bool {
+        self.output_activity_pending.swap(false, Ordering::Relaxed)
+    }
+
+    pub(crate) fn clear_output_activity(&self) {
+        self.output_activity_pending.store(false, Ordering::Relaxed);
     }
 
     fn store_peak(&self, peak_atom: &AtomicF32, hold_atom: &AtomicF32, peak: f32) {
@@ -102,6 +118,34 @@ mod tests {
     fn silence_reads_as_floor_db() {
         let meters = LevelMeters::new();
         assert!((meters.input_db() - (-60.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn output_activity_threshold_latches_short_bursts_until_consumed() {
+        let meters = LevelMeters::new();
+        for samples in [
+            &[][..],
+            &[0.0, 0.001],
+            &[f32::NAN, f32::INFINITY, f32::NEG_INFINITY],
+        ] {
+            meters.push_output(samples);
+            assert!(!meters.take_output_activity());
+        }
+        for sample in [0.004, -0.004, 0.003_162_277_7] {
+            meters.push_output(&[sample]);
+            meters.push_output(&[0.0; 480]);
+            assert!(meters.take_output_activity());
+            assert!(!meters.take_output_activity());
+        }
+    }
+
+    #[test]
+    fn clearing_output_activity_preserves_level_meter_values() {
+        let meters = LevelMeters::new();
+        meters.push_output(&[0.5]);
+        meters.clear_output_activity();
+        assert!(!meters.take_output_activity());
+        assert_eq!(meters.output_peak.load(Ordering::Relaxed), 0.5);
     }
 
     #[test]
