@@ -25,6 +25,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tray-icon = "0.19"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging"] }
+
 [profile.release]
 lto = true
 codegen-units = 1

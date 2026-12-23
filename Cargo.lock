@@ -2623,6 +2623,7 @@ dependencies = [
  "image",
  "nnnoiseless",
  "parking_lot",
+ "raw-window-handle",
  "ringbuf",
  "rubato",
  "serde",
@@ -2631,6 +2632,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tray-icon",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

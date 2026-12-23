@@ -20,7 +20,6 @@ fn main() -> eframe::Result<()> {
     let params = LiveParams::from_config(&config);
     let meters = LevelMeters::new();
     let engine = Rc::new(AudioEngine::new(params.clone(), meters.clone()));
-    let mut tray = TrayController::new();
 
     let mut state = AppState::new(config.clone(), params.clone(), engine.clone(), meters);
 
@@ -45,25 +44,18 @@ fn main() -> eframe::Result<()> {
 
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([520.0, 720.0])
-        .with_title("Mic Processor")
-        .with_visible(!config.start_minimized);
+        .with_title("Mic Processor");
 
-    let mut app = MicProcessorApp { state };
-
-    eframe::run_simple_native(
+    eframe::run_native(
         "Mic Processor",
         eframe::NativeOptions {
             viewport,
             ..Default::default()
         },
-        move |ctx, frame| {
-            tray.process_events(&mut app.state, ctx);
-            if app.state.quit_requested {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-
-            eframe::App::update(&mut app, ctx, frame);
-        },
+        Box::new(move |cc| {
+            let tray = TrayController::new(cc);
+            Ok(Box::new(MicProcessorApp::new(state, tray)))
+        }),
     )
 }
 

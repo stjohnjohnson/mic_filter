@@ -5,9 +5,9 @@ use eframe::egui;
 use std::sync::atomic::Ordering;
 
 impl AppState {
-    pub(super) fn toolbar(&mut self, ctx: &egui::Context) {
+    pub(super) fn toolbar(&mut self, ctx: &egui::Context, window: &mut super::window::WindowState) {
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let running = self.engine.is_running();
                 if running {
                     if ui
@@ -56,6 +56,15 @@ impl AppState {
                     .clicked()
                 {
                     self.toggle_monitor();
+                }
+
+                if ui
+                    .add_enabled(window.can_hide(), egui::Button::new("Hide to tray"))
+                    .on_hover_text("Keep audio processing running with only the tray icon. Open settings from its menu to return.")
+                    .on_disabled_hover_text("The tray icon is unavailable; the settings window must remain accessible.")
+                    .clicked()
+                {
+                    window.hide(ctx);
                 }
 
                 if ui
@@ -244,7 +253,7 @@ impl AppState {
                     "Automatically open the audio engine when the app starts so Discord can \
                          use CABLE Output immediately.",
                 );
-                ui.checkbox(&mut self.config.start_minimized, "Start minimized")
+                ui.checkbox(&mut self.config.start_minimized, "Start minimized to tray")
                     .on_hover_text(
                         "Hide the settings window on launch (tray icon remains available).",
                     );
