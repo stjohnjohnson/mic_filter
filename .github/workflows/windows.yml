@@ -53,6 +53,9 @@ jobs:
       - name: Build optimized executable
         run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc
 
+      - name: Validate embedded application icon
+        run: python scripts/check-app-icons.py --exe target/x86_64-pc-windows-msvc/release/mic_filter.exe
+
       - name: Package executable and instructions
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null

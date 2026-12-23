@@ -45,6 +45,7 @@ fn main() -> eframe::Result<()> {
 
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([520.0, 720.0])
+        .with_icon(eframe::icon_data::from_png_bytes(icons::APP_PNG).expect("embedded app icon"))
         .with_title("Mic Processor");
 
     eframe::run_native(

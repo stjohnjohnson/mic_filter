@@ -247,11 +247,41 @@ below explicitly targets Intel/AMD x64.
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
 
+### Tray status and output activity
+
+The tray uses a studio VU meter to distinguish Mic Processor from Windows'
+microphone privacy indicator:
+
+| Icon | Meaning |
+|------|---------|
+| Gray hollow gauge with stop badge | Processing stopped |
+| Red gauge with diagonal slash | Processing running, output muted |
+| Green hollow gauge, needle left | Processing running quietly |
+| Green filled gauge, white needle right | Processed output activity |
+
+Activity follows the live main output **after all filters, limiter, and mute**.
+Peaks at or above −50 dBFS activate it; a 300 ms hold prevents speech from
+flickering. Settings can remain hidden: the tray polls every 100 ms and returns
+to quiet within about 400 ms after the last qualifying block. Input sound alone
+and monitor-only replay do not activate it. This indicates audio produced by
+the processing chain, not confirmation that another app received it.
+
+Stopped takes priority over mute; mute takes priority over activity. The tooltip
+also shows mute and Mic Test enabled/disabled, including when processing stops.
+Mic Test does not change the gauge. The application, Windows executable/taskbar,
+and macOS Dock use a fixed solid green VU identity; live state belongs to the tray.
+
+Editable SVGs and committed PNG/ICO/ICNS assets live in `assets/icons/`;
+see [icon regeneration instructions](assets/icons/README.md). Normal builds
+do not need the developer image-export tools. On macOS, use
+`scripts/run-macos.sh --no-open` to build/sign the icon-bearing app bundle without
+opening it or starting audio.
+
 ### Minimize to the tray
 
 On Windows, the title-bar **Minimize** and **Close (X)** buttons hide the settings
 window from the taskbar while audio processing continues. **Hide to tray** in
-the toolbar does the same. Find the teal tray icon near the clock (it may be
+the toolbar does the same. Find the VU meter tray icon near the clock (it may be
 inside Windows' hidden-icons menu), right-click it, and choose **Open settings**
 to restore the window. Choose **Quit** in the toolbar or tray menu to exit and
 stop processing.
