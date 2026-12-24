@@ -9,6 +9,8 @@ pub(super) fn app(config: AppConfig) -> MicProcessorApp {
     let params = LiveParams::from_config(&config);
     let meters = LevelMeters::new();
     MicProcessorApp {
+        tray: None,
+        window: window::WindowState::new(false, false),
         state: AppState {
             config,
             params: params.clone(),

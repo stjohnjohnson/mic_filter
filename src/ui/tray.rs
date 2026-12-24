@@ -1,10 +1,15 @@
 use super::AppState;
+use super::window::WindowState;
 use eframe::egui;
+use std::sync::mpsc::{self, Receiver};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
+mod wakeup;
+
 pub(crate) struct TrayController {
     _icon: Option<TrayIcon>,
+    events: Receiver<MenuEvent>,
     show: MenuId,
     start: MenuId,
     stop: MenuId,
@@ -16,7 +21,14 @@ pub(crate) struct TrayController {
 }
 
 impl TrayController {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let (sender, events) = mpsc::channel();
+        let wakeup = wakeup::WindowWakeup::new(cc);
+        MenuEvent::set_event_handler(Some(move |event| {
+            if sender.send(event).is_ok() {
+                wakeup.wake();
+            }
+        }));
         let menu = Menu::new();
         let show = MenuItem::new("Open settings", true, None);
         let start = MenuItem::new("Start", true, None);
@@ -43,9 +55,14 @@ impl TrayController {
             .with_tooltip("Mic Processor")
             .with_icon(icon)
             .build()
+            .map_err(|error| {
+                tracing::warn!(%error, "tray unavailable; keeping the settings window accessible");
+                error
+            })
             .ok();
         Self {
             _icon: icon,
+            events,
             show: show.id().clone(),
             start: start.id().clone(),
             stop: stop.id().clone(),
@@ -55,6 +72,10 @@ impl TrayController {
             profiles,
             profile_items: Vec::new(),
         }
+    }
+
+    pub(crate) fn is_available(&self) -> bool {
+        self._icon.is_some()
     }
 
     fn sync_profiles(&mut self, state: &AppState) {
@@ -79,12 +100,16 @@ impl TrayController {
         self.profiles.set_enabled(!self.profile_items.is_empty());
     }
 
-    pub(crate) fn process_events(&mut self, state: &mut AppState, ctx: &egui::Context) {
+    pub(super) fn process_events(
+        &mut self,
+        state: &mut AppState,
+        window: &mut WindowState,
+        ctx: &egui::Context,
+    ) {
         self.sync_profiles(state);
-        while let Ok(event) = MenuEvent::receiver().try_recv() {
+        while let Ok(event) = self.events.try_recv() {
             if event.id == self.show {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                window.show(ctx);
             } else if event.id == self.start {
                 state.start_engine();
             } else if event.id == self.stop {
