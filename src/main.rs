@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_icon;
 mod audio;
 mod config;
 mod dsp;
@@ -45,7 +46,9 @@ fn main() -> eframe::Result<()> {
 
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([520.0, 720.0])
-        .with_icon(eframe::icon_data::from_png_bytes(icons::APP_PNG).expect("embedded app icon"))
+        // Let the theme-aware bridge/native Mac catalog own application icons.
+        // An empty icon disables eframe's one-time Dock/taskbar override.
+        .with_icon(eframe::egui::IconData::default())
         .with_title("Mic Processor");
 
     eframe::run_native(
@@ -56,7 +59,7 @@ fn main() -> eframe::Result<()> {
         },
         Box::new(move |cc| {
             let tray = TrayController::new(cc, &state);
-            Ok(Box::new(MicProcessorApp::new(state, tray)))
+            Ok(Box::new(MicProcessorApp::new(state, tray, cc)))
         }),
     )
 }

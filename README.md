@@ -177,6 +177,9 @@ require Rust or the C++ build tools.
 
 ### macOS development
 
+Building the app bundle with its native light/dark icon catalog requires
+Xcode 26 or newer. The launcher compiles that catalog before signing.
+
 Install stable Rust with `rustup` by following the
 [official Rust installation instructions](https://rust-lang.org/tools/install/).
 Rustup installs both the compiler (`rustc`) and Cargo. Open a new terminal after
@@ -262,9 +265,16 @@ the processing chain, not confirmation that another app received it.
 
 Stopped takes priority over mute; mute takes priority over activity. The tooltip
 also shows mute and Mic Test enabled/disabled, including when processing stops.
-Mic Test does not change the gauge. The application, Windows executable,
-and Mac Dock use the fixed silver studio-instrument identity. Live
-audio state belongs to the tray.
+Mic Test does not change the gauge. The application uses a studio-instrument
+icon: **silver in light mode, graphite in dark mode**, with a cream dial and
+green needle. The running Windows taskbar/window icons follow the Windows
+system color mode. The running Mac Dock icon follows the application's effective
+light/dark appearance directly, including when macOS **Icon & widget style** is
+set to **Default**. Finder and non-running Mac icons use the native catalog and
+follow that separate system icon-style setting.
+Windows EXE/desktop and pinned shortcut icons use a static silver fallback;
+the embedded graphite icon is available as an alternate shortcut icon.
+Live audio state belongs to the unchanged tray icons.
 
 Editable SVGs and PNG masters live in `assets/icons/source/`; Cargo generates
 PNG/ICO/ICNS exports under `target/` before compilation. See

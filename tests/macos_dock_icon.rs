@@ -1,6 +1,13 @@
 //! A main-thread AppKit regression. It runs in its own temporary app bundle,
 //! uses an invisible test window, starts no audio, and never changes system preferences.
 #[cfg(target_os = "macos")]
+#[allow(dead_code, unused_imports)]
+#[path = "../src/icons.rs"]
+mod icons;
+#[cfg(target_os = "macos")]
+#[path = "../src/app_icon/macos.rs"]
+mod macos;
+#[cfg(target_os = "macos")]
 #[allow(dead_code)]
 #[path = "../src/ui/window.rs"]
 mod window;
@@ -13,10 +20,18 @@ fn main() {
         time::{SystemTime, UNIX_EPOCH},
     };
     if std::env::args().any(|arg| arg == "--native-probe") {
+        probe();
         tray_visibility_probe();
         return;
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let generated = std::path::Path::new(env!("MIC_FILTER_ICON_DIR"));
+    let catalog = Command::new("bash")
+        .arg(root.join("scripts/compile-macos-icons.sh"))
+        .arg(generated)
+        .status()
+        .expect("compile generated native catalog with Xcode 26+");
+    assert!(catalog.success(), "compile generated native catalog");
     let scratch = root.join("target/icon-native-tests").join(format!(
         "{}-{}",
         std::process::id(),
@@ -33,6 +48,16 @@ fn main() {
         bundle.join("MacOS/IconProbe"),
     )
     .unwrap();
+    fs::copy(
+        generated.join("macos/catalog/Assets.car"),
+        bundle.join("Resources/Assets.car"),
+    )
+    .unwrap();
+    fs::copy(
+        generated.join("app/mic-processor.icns"),
+        bundle.join("Resources/mic-processor.icns"),
+    )
+    .unwrap();
     fs::write(
         bundle.join("Info.plist"),
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -40,6 +65,8 @@ fn main() {
 <key>CFBundleExecutable</key><string>IconProbe</string>
 <key>CFBundleIdentifier</key><string>com.mic-processor.icon-regression</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>mic-processor.icns</string>
+<key>CFBundleIconName</key><string>MicProcessor</string>
 <key>LSUIElement</key><true/>
 </dict></plist>"#,
     )
@@ -61,8 +88,65 @@ fn main() {
     );
     fs::remove_dir_all(scratch).unwrap();
     println!(
-        "Native Dock regressions passed: hide to menu bar and restore; system settings unchanged."
+        "Native Dock regressions passed: appearance, hide to menu bar, and restore; system settings unchanged."
     );
+}
+
+#[cfg(target_os = "macos")]
+fn probe() {
+    use icons::{AppAppearance, app_png};
+    use objc2::ClassType;
+    use objc2_app_kit::{
+        NSAppearance, NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSImage,
+    };
+    use objc2_foundation::{MainThreadMarker, NSData, NSDictionary, NSString};
+
+    let marker = MainThreadMarker::new().expect("native test must run on main thread");
+    let app = NSApplication::sharedApplication(marker);
+    let sentinel = NSImage::initWithData(
+        NSImage::alloc(),
+        &NSData::with_bytes(app_png(AppAppearance::Light)),
+    )
+    .unwrap();
+    // SAFETY: only this test process's application icon is changed.
+    unsafe {
+        app.setApplicationIconImage(Some(&sentinel));
+    }
+    let mut icons = macos::NativeIcons::new().unwrap();
+    println!("Initial application appearance: {:?}", icons.appearance());
+    for (appearance, name, dark) in [
+        (AppAppearance::Dark, "NSAppearanceNameDarkAqua", true),
+        (AppAppearance::Light, "NSAppearanceNameAqua", false),
+        (AppAppearance::Dark, "NSAppearanceNameDarkAqua", true),
+    ] {
+        let style = NSAppearance::appearanceNamed(&NSString::from_str(name)).unwrap();
+        app.setAppearance(Some(&style));
+        icons.apply(appearance).unwrap();
+        // SAFETY: native image data is read back on the AppKit main thread.
+        let png = unsafe {
+            let image = app
+                .applicationIconImage()
+                .expect("Dock icon must be installed");
+            let tiff = image.TIFFRepresentation().unwrap();
+            let bitmap = NSBitmapImageRep::initWithData(NSBitmapImageRep::alloc(), &tiff).unwrap();
+            bitmap
+                .representationUsingType_properties(
+                    NSBitmapImageFileType::PNG,
+                    &NSDictionary::new(),
+                )
+                .unwrap()
+        };
+        let pixels = image::load_from_memory(png.bytes()).unwrap().into_rgba8();
+        let rim = pixels
+            .get_pixel(pixels.width() / 2, pixels.height() * 40 / 256)
+            .0;
+        assert_eq!(
+            rim[0] < 100,
+            dark,
+            "Dock housing must reflect actual application appearance: {name}, got {rim:?}"
+        );
+        assert_eq!(icons.appearance(), Some(appearance));
+    }
 }
 
 #[cfg(target_os = "macos")]

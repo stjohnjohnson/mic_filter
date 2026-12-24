@@ -52,4 +52,6 @@ bash scripts/compile-macos-icons.sh "$(python3 scripts/icon_paths.py --build-log
 ```
 
 Its `macos/catalog/Assets.car` output remains under the same generated directory.
-The Mac bundle uses the silver ICNS application icon.
+Mac bundling and the native appearance integration test compile this catalog
+automatically and require Xcode 26+. The ICNS remains the silver compatibility
+fallback; ordinary Cargo builds do not invoke the asset compiler.

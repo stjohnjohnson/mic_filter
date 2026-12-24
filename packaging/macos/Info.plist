@@ -10,6 +10,8 @@
     <string>Mic Processor</string>
     <key>CFBundleIconFile</key>
     <string>mic-processor.icns</string>
+    <key>CFBundleIconName</key>
+    <string>MicProcessor</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
