@@ -310,47 +310,25 @@ VB-CABLE route. Those still need a Windows hardware check.
 
 ### Download a Mac build from GitHub Actions
 
-The **macOS build** workflow checks formatting, Clippy, tests, and the app's
-bundle/archive on pull requests targeting `main`. Successful pushes to `main`
-(including merges) and manual runs also publish an **Apple silicon (M-series)**
-build targeting `aarch64-apple-darwin`. Pull request runs do not publish artifacts.
-Manual runs are available after the workflow is on the default branch.
+For **Apple silicon Macs**; no Rust or build tools are needed. Main pushes and
+manual runs publish downloads for 30 days. Pull requests validate only.
 
-1. Open the repository's **Actions** tab on GitHub and select **macOS build**.
-2. Choose a successful main push or manual run for the commit you want, then
-   download **mic-filter-macos-arm64** from **Artifacts** while signed into
-   GitHub. Artifacts expire after 30 days.
-3. On an Apple silicon Mac, extract the downloaded artifact ZIP into a folder,
-   then extract the `mic-filter-macos-arm64.zip` inside it. The inner archive
-   contains **Mic Processor.app** and this README, preserving executable
-   permissions. You do not need Rust or the build tools to run it.
-4. Before opening the app, connect headphones and select them as your Mac's
-   sound output. Processing may start automatically, using saved devices or
-   system defaults; make sure any saved output route is safe too.
-5. Move **Mic Processor.app** to a stable location such as **Applications** and
-   double-click it. This tester build is ad-hoc signed, without Developer ID
-   signing or notarization. If macOS blocks it because the developer cannot be
-   verified, and you trust this repository and the selected build, follow
-   [Apple's instructions for opening an unnotarized app](https://support.apple.com/en-us/102445):
-   after trying to open it, use **System Settings → Privacy & Security → Open
-   Anyway**, then confirm **Open**. Keep Gatekeeper enabled. If macOS reports
-   malware or damage, stop and report the problem instead of bypassing it.
-6. Allow **Mic Processor** to access the microphone when prompted. If access
-   was denied, review **System Settings → Privacy & Security → Microphone**.
-7. Choose your physical microphone as **Input** and headphones as **Output**.
-   If processing is running, click **Apply devices (restart)** to use the new
-   selection. If stopped, click **Start**.
-8. To use the processed signal as another app's microphone, install a virtual
-   audio device separately and select it as this app's **Output**. Apply devices
-   again if running, or start processing if stopped, then select the virtual
-   device's input in Discord/Zoom/etc. Use headphones for monitoring.
+1. In GitHub **Actions → macOS build**, open a successful main or manual run
+   and download **mic-filter-macos-arm64** while signed in.
+2. Extract the download, then the `mic-filter-macos-arm64.zip` inside it.
+3. Before launching, connect headphones and select them as your Mac's sound
+   output. Processing can start automatically; check any saved output route too.
+4. Move **Mic Processor.app** to **Applications**, open it, and allow microphone
+   access. The app is ad-hoc signed and unnotarized. If macOS blocks a build you
+   trust, use **System Settings → Privacy & Security → Open Anyway** after trying
+   to open it ([Apple's instructions](https://support.apple.com/en-us/102445)).
+5. Select your microphone as **Input** and headphones as **Output**, then click
+   **Apply devices (restart)** if running or **Start** if stopped.
 
-The archive contains no installer or virtual audio driver and does not configure
-your devices. Intel Macs are not supported by this artifact. CI validates the
-ARM64 executable, metadata, icons, ad-hoc signature, and executable permissions
-after archive extraction; downloaded-app opening, microphone permission, and
-real audio routing still need a tester check. The runner's macOS version does
-not establish compatibility with older macOS releases.
+To send processed audio to Discord/Zoom/etc., install a virtual audio device
+separately, select it as this app's output, apply the device change, and select
+its input in the other app. No driver is bundled. Opening the downloaded app,
+microphone permission, and audio routing still need a tester check.
 
 ### Mic test (monitor)
 
