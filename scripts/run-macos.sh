@@ -22,9 +22,20 @@ if ! command -v cargo >/dev/null 2>&1; then
     exit 1
 fi
 
-cargo build --release --locked --manifest-path "$repo_root/Cargo.toml" --target-dir "$repo_root/target"
+if ! command -v python3 >/dev/null 2>&1; then
+    echo 'Python 3 is required to locate Cargo artifacts for Mac app packaging.' >&2
+    exit 1
+fi
+
+mkdir -p "$repo_root/target"
+build_log="$repo_root/target/macos-build.jsonl"
+cargo build --release --locked --manifest-path "$repo_root/Cargo.toml" --target-dir "$repo_root/target" \
+    --message-format=json-render-diagnostics > "$build_log"
+icons_dir="$(python3 "$repo_root/scripts/icon_paths.py" --build-log "$build_log")"
 mkdir -p "$app_path/Contents/MacOS"
+mkdir -p "$app_path/Contents/Resources"
 cp "$repo_root/packaging/macos/Info.plist" "$app_path/Contents/Info.plist"
+cp "$icons_dir/app/mic-processor.icns" "$app_path/Contents/Resources/"
 install -m 755 "$repo_root/target/release/mic_filter" "$app_path/Contents/MacOS/mic_filter"
 
 # A local ad-hoc signature gives macOS an app identity for microphone permission.

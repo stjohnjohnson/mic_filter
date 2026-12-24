@@ -50,7 +50,13 @@ jobs:
         run: cargo +stable test --locked --target x86_64-pc-windows-msvc
 
       - name: Build optimized executable
-        run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc
+        run: |
+          New-Item -ItemType Directory -Path target -Force | Out-Null
+          cargo +stable build --release --locked --target x86_64-pc-windows-msvc --message-format=json-render-diagnostics > target/windows-build.jsonl
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate embedded application icon
+        run: python scripts/check-app-icons.py --build-log target/windows-build.jsonl --exe target/x86_64-pc-windows-msvc/release/mic_filter.exe
 
       - name: Package executable and instructions
         run: |

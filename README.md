@@ -187,6 +187,10 @@ rustc --version
 cargo --version
 ```
 
+The Mac app launcher also uses Python 3's standard library to locate Cargo's
+generated packaging resources. Plain Cargo builds generate icons entirely with
+Rust build dependencies.
+
 From this repository, run the checks and launch the development app:
 
 ```sh
@@ -236,6 +240,14 @@ below explicitly targets Intel/AMD x64.
 
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
+
+### Application artwork
+
+The settings window, Windows executable/taskbar, and Mac Dock use the
+silver studio-instrument icon. Cargo generates PNG/ICO/ICNS files under
+`target/` from the source SVGs and PNG masters before compilation. Packaging
+uses those generated resources. See [icon tooling](assets/icons/README.md)
+for validation and artwork maintenance.
 
 ### Minimize to the tray
 
