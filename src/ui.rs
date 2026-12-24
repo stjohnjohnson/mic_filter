@@ -22,15 +22,21 @@ pub struct MicProcessorApp {
     pub state: AppState,
     tray: Option<TrayController>,
     window: window::WindowState,
+    app_icon: Option<crate::app_icon::AppIconController>,
 }
 
 impl MicProcessorApp {
-    pub(crate) fn new(state: AppState, tray: TrayController) -> Self {
+    pub(crate) fn new(
+        state: AppState,
+        tray: TrayController,
+        cc: &eframe::CreationContext<'_>,
+    ) -> Self {
         let window = window::WindowState::new(tray.is_available(), state.config.start_minimized);
         Self {
             state,
             tray: Some(tray),
             window,
+            app_icon: crate::app_icon::AppIconController::new(cc),
         }
     }
 
@@ -64,6 +70,9 @@ impl MicProcessorApp {
 
 impl eframe::App for MicProcessorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some(icon) = &mut self.app_icon {
+            icon.sync(ctx);
+        }
         if let Some(tray) = &mut self.tray {
             tray.process_events(&mut self.state, &mut self.window, ctx);
         }

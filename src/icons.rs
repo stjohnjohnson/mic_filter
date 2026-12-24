@@ -23,6 +23,22 @@ pub(crate) fn tray_png(visual: TrayVisual) -> &'static [u8] {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AppAppearance {
+    Light,
+    Dark,
+}
+
+pub(crate) fn app_png(appearance: AppAppearance) -> &'static [u8] {
+    match appearance {
+        AppAppearance::Light => APP_PNG,
+        AppAppearance::Dark => include_bytes!(concat!(
+            env!("MIC_FILTER_ICON_DIR"),
+            "/app/app-dark-256.png"
+        )),
+    }
+}
+
 pub(crate) const APP_PNG: &[u8] = include_bytes!(concat!(
     env!("MIC_FILTER_ICON_DIR"),
     "/app/app-light-256.png"
@@ -64,6 +80,37 @@ mod tests {
         let app = image::load_from_memory(APP_PNG).unwrap().into_rgba8();
         assert_eq!(app.dimensions(), (256, 256));
         assert_eq!(app.get_pixel(0, 0).0[3], 0);
+    }
+
+    #[test]
+    fn app_appearances_have_full_housings_and_a_shared_bright_meter() {
+        let light = image::load_from_memory(app_png(AppAppearance::Light))
+            .unwrap()
+            .into_rgba8();
+        let dark = image::load_from_memory(app_png(AppAppearance::Dark))
+            .unwrap()
+            .into_rgba8();
+        for icon in [&light, &dark] {
+            assert_eq!(icon.dimensions(), (256, 256));
+            assert_eq!(icon.get_pixel(0, 0).0[3], 0);
+            assert!(
+                icon.get_pixel(128, 40).0[3] >= 250,
+                "full tile, not a floating gauge"
+            );
+            let dial = icon.get_pixel(100, 130).0;
+            assert!(
+                dial[0] > 180 && dial[1] > 170 && dial[2] > 140,
+                "cream instrument face"
+            );
+        }
+        assert!(light.get_pixel(128, 40).0[0] > 160);
+        assert!(dark.get_pixel(128, 40).0[0] < 100);
+        assert_ne!(light, dark);
+        assert_eq!(
+            APP_PNG,
+            app_png(AppAppearance::Light),
+            "silver packaged fallback"
+        );
     }
 
     #[test]
