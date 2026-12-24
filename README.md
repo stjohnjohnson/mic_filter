@@ -153,6 +153,7 @@ For building from source:
    least Rust 1.88.
 2. On Windows, Microsoft's **Desktop development with C++** workload, including
    MSVC and the Windows SDK. Rustup can offer to install these prerequisites.
+3. On macOS, Xcode or its command-line tools (`xcode-select --install`).
 
 Rustup installs `cargo`, which downloads and compiles the dependencies listed in
 `Cargo.toml`. Keep `Cargo.lock` and use `--locked` to preserve their versions.
@@ -173,6 +174,48 @@ require Rust or the C++ build tools.
 > Do **not** set CABLE Output as the Windows default *playback* device, or you may get a feedback loop.
 
 ## Build & run
+
+### macOS development
+
+Install stable Rust with `rustup` by following the
+[official Rust installation instructions](https://rust-lang.org/tools/install/).
+Rustup installs both the compiler (`rustc`) and Cargo. Open a new terminal after
+installation, then verify they are available:
+
+```sh
+rustc --version
+cargo --version
+```
+
+From this repository, run the checks and launch the development app:
+
+```sh
+cargo test --locked
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+./scripts/run-macos.sh
+```
+
+The launcher builds an optimized executable and packages it as
+`target/release/Mic Processor.app`, including a microphone permission description
+and a local ad-hoc signature. It opens the bundle, which can also be launched
+from Finder. Allow microphone access when macOS asks. Close the app before
+rebuilding it. This is a local development bundle, not a notarized distribution.
+
+For the first audio test, connect headphones, choose your physical mic as
+**Input**, and choose the headphone device as **Output**. The main output always
+receives processed audio; it does not require **Mic Test**. When output and
+monitor are the same device, the separate monitor stream is disabled, so
+record-and-replay is unavailable on that route. Keep auto-start disabled until
+the correct devices are selected. Avoid routing the mic into nearby speakers.
+
+This direct headphone test does not create a virtual microphone for other Mac
+apps. That requires a separately installed virtual audio device and routing it
+as the main output, with headphones as the monitor.
+
+macOS settings are stored in:
+
+`~/Library/Application Support/com.mic-processor.mic-processor/config.toml`
 
 ### Windows from source
 
@@ -360,7 +403,8 @@ plan.md
 
 - Acoustic echo cancellation
 - VST hosting
-- Cross-platform polish (Windows-first; cpal may work elsewhere but is untested)
+- Full cross-platform polish (Windows-first; macOS has a local development
+  launcher and supports direct headphone testing)
 - Automatic VB-Cable install
 
 ## Adding a new built-in filter
