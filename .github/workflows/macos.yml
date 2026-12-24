@@ -1,0 +1,92 @@
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_BUILD_TARGET: aarch64-apple-darwin
+
+jobs:
+  macos:
+    name: Test and build macOS ARM64
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup target add --toolchain stable aarch64-apple-darwin
+          rustc +stable --version
+          cargo +stable --version
+
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+
+      - name: Lint
+        run: cargo +stable clippy --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo +stable test --locked
+
+      - name: Build optimized app without opening it
+        run: bash scripts/run-macos.sh --no-open
+
+      - name: Validate bundle and archive
+        run: |
+          set -euo pipefail
+          validate_app() {
+            local app="$1"
+            local executable="$app/Contents/MacOS/mic_filter"
+            printf 'Validating %s\n' "$app"
+            plutil -lint "$app/Contents/Info.plist"
+            cmp packaging/macos/Info.plist "$app/Contents/Info.plist"
+            python3 scripts/check-app-icons.py --build-log target/macos-build.jsonl --bundle "$app"
+            test -x "$executable"
+            test "$(lipo -archs "$executable")" = arm64
+            codesign --verify --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+          }
+
+          app='target/release/Mic Processor.app'
+          validate_app "$app"
+          scratch="$(mktemp -d "$RUNNER_TEMP/mic-filter-macos.XXXXXX")"
+          trap 'rm -rf "$scratch"' EXIT
+          mkdir "$scratch/package"
+          ditto "$app" "$scratch/package/Mic Processor.app"
+          cp README.md "$scratch/package/README.md"
+          archive="$PWD/target/mic-filter-macos-arm64.zip"
+          ditto -c -k --sequesterRsrc "$scratch/package" "$archive"
+          ditto -x -k "$archive" "$scratch/extracted"
+          cmp README.md "$scratch/extracted/README.md"
+          validate_app "$scratch/extracted/Mic Processor.app"
+
+      - name: Upload macOS app
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mic-filter-macos-arm64
+          path: target/mic-filter-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 30

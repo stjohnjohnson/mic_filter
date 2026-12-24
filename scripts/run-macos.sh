@@ -16,6 +16,10 @@ fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app_path="$repo_root/target/release/Mic Processor.app"
+binary_path="$repo_root/target/release/mic_filter"
+if [[ -n "${CARGO_BUILD_TARGET:-}" ]]; then
+    binary_path="$repo_root/target/$CARGO_BUILD_TARGET/release/mic_filter"
+fi
 
 if ! command -v cargo >/dev/null 2>&1; then
     echo 'Cargo was not found. Install Rust, then open a new terminal or run: source "$HOME/.cargo/env"' >&2
@@ -36,7 +40,7 @@ mkdir -p "$app_path/Contents/MacOS"
 mkdir -p "$app_path/Contents/Resources"
 cp "$repo_root/packaging/macos/Info.plist" "$app_path/Contents/Info.plist"
 cp "$icons_dir/app/mic-processor.icns" "$app_path/Contents/Resources/"
-install -m 755 "$repo_root/target/release/mic_filter" "$app_path/Contents/MacOS/mic_filter"
+install -m 755 "$binary_path" "$app_path/Contents/MacOS/mic_filter"
 
 # A local ad-hoc signature gives macOS an app identity for microphone permission.
 # This is a development bundle, not a notarized distribution build.

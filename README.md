@@ -1,6 +1,6 @@
 # Mic Processor (`mic_filter`)
 
-Real-time microphone conditioner for Windows. Captures your physical mic, runs a configurable DSP chain, and writes the result to a virtual cable so Discord / Zoom / browsers can use the cleaned signal as their microphone.
+Real-time microphone conditioner for Windows and macOS. Captures your physical mic, runs a configurable DSP chain, and sends the result to your selected output. Route that output through a separate virtual audio device so Discord / Zoom / browsers can use the cleaned signal as their microphone.
 
 ## Processing chain
 
@@ -307,6 +307,28 @@ The artifact contains the executable and this README. It is an unsigned app,
 not an installer, and does not install drivers or configure audio devices.
 CI validates the build and tests; it does not test a real microphone, tray, or
 VB-CABLE route. Those still need a Windows hardware check.
+
+### Download a Mac build from GitHub Actions
+
+For **Apple silicon Macs**; no Rust or build tools are needed. Main pushes and
+manual runs publish downloads for 30 days. Pull requests validate only.
+
+1. In GitHub **Actions → macOS build**, open a successful main or manual run
+   and download **mic-filter-macos-arm64** while signed in.
+2. Extract the download, then the `mic-filter-macos-arm64.zip` inside it.
+3. Before launching, connect headphones and select them as your Mac's sound
+   output. Processing can start automatically; check any saved output route too.
+4. Move **Mic Processor.app** to **Applications**, open it, and allow microphone
+   access. The app is ad-hoc signed and unnotarized. If macOS blocks a build you
+   trust, use **System Settings → Privacy & Security → Open Anyway** after trying
+   to open it ([Apple's instructions](https://support.apple.com/en-us/102445)).
+5. Select your microphone as **Input** and headphones as **Output**, then click
+   **Apply devices (restart)** if running or **Start** if stopped.
+
+To send processed audio to Discord/Zoom/etc., install a virtual audio device
+separately, select it as this app's output, apply the device change, and select
+its input in the other app. No driver is bundled. Opening the downloaded app,
+microphone permission, and audio routing still need a tester check.
 
 ### Mic test (monitor)
 
