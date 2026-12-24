@@ -25,7 +25,20 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tray-icon = "0.19"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.2", features = ["NSApplication"] }
+objc2-foundation = "0.2"
+
 [profile.release]
 lto = true
 codegen-units = 1
 opt-level = 3
+
+[[test]]
+name = "macos_dock_icon"
+path = "tests/macos_dock_icon.rs"
+harness = false

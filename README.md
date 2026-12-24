@@ -237,6 +237,18 @@ below explicitly targets Intel/AMD x64.
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
 
+### Minimize to the tray
+
+On Windows and macOS, the title-bar **Minimize** and **Close** buttons hide the
+settings window while audio processing continues. The app disappears from the
+Windows taskbar or macOS Dock, leaving only its tray/menu-bar icon. Choose
+**Open settings** from that icon's menu to restore the window. Choose **Quit**
+in the app or tray menu to stop processing and exit.
+
+To launch with only the tray icon, enable **Startup → Start minimized to tray**,
+click **Save**, then restart the app. If the tray icon cannot be created,
+tray-only hiding is disabled so the app remains accessible.
+
 ### Download a Windows build from GitHub Actions
 
 The **Windows build** workflow runs on pushes to `main`, pull requests,

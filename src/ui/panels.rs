@@ -244,7 +244,7 @@ impl AppState {
                     "Automatically open the audio engine when the app starts so Discord can \
                          use CABLE Output immediately.",
                 );
-                ui.checkbox(&mut self.config.start_minimized, "Start minimized")
+                ui.checkbox(&mut self.config.start_minimized, "Start minimized to tray")
                     .on_hover_text(
                         "Hide the settings window on launch (tray icon remains available).",
                     );

@@ -10,6 +10,7 @@ mod state;
 mod tray;
 mod tuning;
 mod widgets;
+mod window;
 
 #[cfg(test)]
 mod tests;
@@ -19,9 +20,20 @@ pub(crate) use tray::TrayController;
 
 pub struct MicProcessorApp {
     pub state: AppState,
+    tray: Option<TrayController>,
+    window: window::WindowState,
 }
 
 impl MicProcessorApp {
+    pub(crate) fn new(state: AppState, tray: TrayController) -> Self {
+        let window = window::WindowState::new(tray.is_available(), state.config.start_minimized);
+        Self {
+            state,
+            tray: Some(tray),
+            window,
+        }
+    }
+
     fn show(&mut self, ctx: &egui::Context) {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
         self.state.meters.decay();
@@ -52,7 +64,18 @@ impl MicProcessorApp {
 
 impl eframe::App for MicProcessorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.show(ctx);
+        if let Some(tray) = &mut self.tray {
+            tray.process_events(&mut self.state, &mut self.window, ctx);
+        }
+        self.window.update(ctx, self.state.quit_requested);
+        if self.state.quit_requested {
+            return;
+        }
+        if self.window.is_hidden() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        } else {
+            self.show(ctx);
+        }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
