@@ -244,6 +244,16 @@ impl AudioEngine {
         let mut guard = self.running.lock();
         if let Some(mut running) = guard.take() {
             running.stop.store(true, Ordering::SeqCst);
+            // CoreAudio listeners may retain streams after their handles are dropped.
+            // Pause explicitly so callbacks cannot continue after Stop or restart.
+            for stream in [&running._input, &running._output]
+                .into_iter()
+                .chain(running._monitor.iter())
+            {
+                if let Err(error) = stream.pause() {
+                    tracing::warn!(%error, "failed to pause audio stream during shutdown");
+                }
+            }
             if let Some(handle) = running.proc_handle.take() {
                 let _ = handle.join();
             }
