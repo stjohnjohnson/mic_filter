@@ -266,6 +266,7 @@ impl AudioEngine {
             .replay_limiter_reduction_db
             .store(0.0, Ordering::Relaxed);
         self.params.running.store(false, Ordering::Relaxed);
+        self.meters.clear_output_activity();
     }
 }
 

@@ -241,13 +241,37 @@ below explicitly targets Intel/AMD x64.
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
 
-### Application artwork
+### Tray status and output activity
 
-The settings window, Windows executable/taskbar, and Mac Dock use the
-silver studio-instrument icon. Cargo generates PNG/ICO/ICNS files under
-`target/` from the source SVGs and PNG masters before compilation. Packaging
-uses those generated resources. See [icon tooling](assets/icons/README.md)
-for validation and artwork maintenance.
+The tray uses a studio VU meter to distinguish Mic Processor from Windows'
+microphone privacy indicator:
+
+| Icon | Meaning |
+|------|---------|
+| Gray hollow gauge with stop badge | Processing stopped |
+| Red gauge with horizontal mute badge | Processing running, output muted |
+| Green hollow gauge, needle left | Processing running quietly |
+| Green filled gauge, white needle right | Processed output activity |
+
+Activity follows the live main output **after all filters, limiter, and mute**.
+Peaks at or above −50 dBFS activate it; a 300 ms hold prevents speech from
+flickering. Settings can remain hidden: the tray polls every 100 ms and returns
+to quiet within about 400 ms after the last qualifying block. Input sound alone
+and monitor-only replay do not activate it. This indicates audio produced by
+the processing chain, not confirmation that another app received it.
+
+Stopped takes priority over mute; mute takes priority over activity. The tooltip
+also shows mute and Mic Test enabled/disabled, including when processing stops.
+Mic Test does not change the gauge. The application, Windows executable,
+and Mac Dock use the fixed silver studio-instrument identity. Live
+audio state belongs to the tray.
+
+Editable SVGs and PNG masters live in `assets/icons/source/`; Cargo generates
+PNG/ICO/ICNS exports under `target/` before compilation. See
+[icon build and validation instructions](assets/icons/README.md). Normal builds
+do not need the developer image-export tools. On macOS, use
+`scripts/run-macos.sh --no-open` to build/sign the icon-bearing app bundle without
+opening it or starting audio.
 
 ### Minimize to the tray
 

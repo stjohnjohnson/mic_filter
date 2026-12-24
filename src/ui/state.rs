@@ -90,6 +90,7 @@ impl AppState {
 
     pub fn toggle_mute(&self) {
         self.params.muted.fetch_xor(true, Ordering::Relaxed);
+        self.meters.clear_output_activity();
     }
 
     pub fn set_monitor_enabled(&mut self, enabled: bool) {

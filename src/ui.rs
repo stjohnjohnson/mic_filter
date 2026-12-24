@@ -72,9 +72,15 @@ impl eframe::App for MicProcessorApp {
             return;
         }
         if self.window.is_hidden() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         } else {
             self.show(ctx);
+        }
+        // Read the resulting state after both tray events and window controls,
+        // including when settings are hidden. Avoid native updates every frame.
+        if let Some(tray) = &mut self.tray {
+            tray.set_hidden(self.window.is_hidden());
+            tray.sync_status(&self.state);
         }
     }
 

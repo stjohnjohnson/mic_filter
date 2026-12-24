@@ -55,7 +55,7 @@ fn main() -> eframe::Result<()> {
             ..Default::default()
         },
         Box::new(move |cc| {
-            let tray = TrayController::new(cc);
+            let tray = TrayController::new(cc, &state);
             Ok(Box::new(MicProcessorApp::new(state, tray)))
         }),
     )

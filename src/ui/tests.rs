@@ -62,6 +62,19 @@ fn shared_actions_keep_monitor_state_in_sync() {
 }
 
 #[test]
+fn stop_and_both_mute_transitions_discard_pending_output_activity() {
+    let app = app(AppConfig::default());
+    for _ in 0..2 {
+        app.state.meters.push_output(&[0.5]);
+        app.state.toggle_mute();
+        assert!(!app.state.meters.take_output_activity());
+    }
+    app.state.meters.push_output(&[0.5]);
+    app.state.engine.stop();
+    assert!(!app.state.meters.take_output_activity());
+}
+
+#[test]
 fn tuning_replay_requires_running_monitor_and_does_not_enable_it_on_failure() {
     let mut app = app(AppConfig::default());
     app.state.set_monitor_enabled(false);
