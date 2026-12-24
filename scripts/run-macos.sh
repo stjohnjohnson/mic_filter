@@ -32,10 +32,12 @@ build_log="$repo_root/target/macos-build.jsonl"
 cargo build --release --locked --manifest-path "$repo_root/Cargo.toml" --target-dir "$repo_root/target" \
     --message-format=json-render-diagnostics > "$build_log"
 icons_dir="$(python3 "$repo_root/scripts/icon_paths.py" --build-log "$build_log")"
+bash "$repo_root/scripts/compile-macos-icons.sh" "$icons_dir"
 mkdir -p "$app_path/Contents/MacOS"
 mkdir -p "$app_path/Contents/Resources"
 cp "$repo_root/packaging/macos/Info.plist" "$app_path/Contents/Info.plist"
 cp "$icons_dir/app/mic-processor.icns" "$app_path/Contents/Resources/"
+cp "$icons_dir/macos/catalog/Assets.car" "$app_path/Contents/Resources/"
 install -m 755 "$repo_root/target/release/mic_filter" "$app_path/Contents/MacOS/mic_filter"
 
 # A local ad-hoc signature gives macOS an app identity for microphone permission.
