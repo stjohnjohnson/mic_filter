@@ -1,0 +1,67 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows:
+    name: Test and build Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup target add --toolchain stable x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc +stable --version
+          cargo +stable --version
+
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+
+      - name: Lint
+        run: cargo +stable clippy --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+
+      - name: Test
+        run: cargo +stable test --locked --target x86_64-pc-windows-msvc
+
+      - name: Build optimized executable
+        run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package executable and instructions
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/mic_filter.exe dist/
+          Copy-Item README.md dist/
+
+      - name: Upload Windows app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mic-filter-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

@@ -147,8 +147,21 @@ Audio I/O uses **cpal** (WASAPI on Windows) with lock-free **ringbuf** queues an
 
 ## Prerequisites
 
-1. [Rust](https://rustup.rs/) (1.85+ recommended)
-2. [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free)
+For building from source:
+
+1. Current stable [Rust](https://rustup.rs/). The locked dependencies require at
+   least Rust 1.88.
+2. On Windows, Microsoft's **Desktop development with C++** workload, including
+   MSVC and the Windows SDK. Rustup can offer to install these prerequisites.
+
+Rustup installs `cargo`, which downloads and compiles the dependencies listed in
+`Cargo.toml`. Keep `Cargo.lock` and use `--locked` to preserve their versions.
+There is no separate RNNoise library or model download.
+
+For sending processed audio to other apps on Windows, also install
+[VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (donationware). The driver
+is not needed to compile the app. A downloaded Windows executable does not
+require Rust or the C++ build tools.
 
 ### Windows audio routing
 
@@ -161,13 +174,48 @@ Audio I/O uses **cpal** (WASAPI on Windows) with lock-free **ringbuf** queues an
 
 ## Build & run
 
+### Windows from source
+
+Copy or clone the repository onto Windows, install the prerequisites above,
+then run these commands in PowerShell from the directory containing `Cargo.toml`:
+
 ```powershell
-cd C:\Users\erike\Rust\mic_filter
-cargo run --release
+rustc --version
+cargo --version
+cargo test --locked
+cargo build --release --locked
+.\target\release\mic_filter.exe
 ```
+
+The optimized executable is `target\release\mic_filter.exe`. These commands
+build for the Windows machine's native architecture. The GitHub Actions build
+below explicitly targets Intel/AMD x64.
 
 A settings window and system-tray icon appear. Tray actions: Open settings,
 Start/Stop, Toggle mute, Toggle mic test, Profiles, Quit.
+
+### Download a Windows build from GitHub Actions
+
+The **Windows build** workflow runs on pushes to `main`, pull requests,
+and manual dispatch after the workflow is on the default branch. It
+checks formatting, runs Clippy and the hardware-independent tests, then builds
+an optimized `x86_64-pc-windows-msvc` executable on a Windows runner with MSVC
+and the Windows SDK installed.
+
+1. Open the repository's **Actions** tab on GitHub.
+2. Select **Windows build**, then a successful run for the commit you want.
+3. Download **mic-filter-windows-x64** from the run's **Artifacts** section
+   while signed into GitHub. Artifacts are retained for 30 days.
+4. Extract the archive on an Intel/AMD Windows 10 or 11 PC and launch
+   `mic_filter.exe`.
+5. Install VB-CABLE separately and follow **Windows audio routing** above:
+   physical mic → app → **CABLE Input**, then select **CABLE Output** as the
+   microphone in Discord/Zoom.
+
+The artifact contains the executable and this README. It is an unsigned app,
+not an installer, and does not install drivers or configure audio devices.
+CI validates the build and tests; it does not test a real microphone, tray, or
+VB-CABLE route. Those still need a Windows hardware check.
 
 ### Mic test (monitor)
 
