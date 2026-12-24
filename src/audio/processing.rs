@@ -278,9 +278,10 @@ mod tests {
         let (playback, mut cable) = HeapRb::<f32>::new(PROCESS_CHUNK * 4).split();
         let (monitor, mut headphones) = HeapRb::<f32>::new(PROCESS_CHUNK * 4).split();
         let stop = Arc::new(AtomicBool::new(false));
+        let meters = LevelMeters::new();
         let context = ProcessingContext {
             params: params.clone(),
-            meters: LevelMeters::new(),
+            meters: meters.clone(),
             status: EngineStatus::new(),
             stop: stop.clone(),
             rates: ProcessingRates {
@@ -313,6 +314,7 @@ mod tests {
             exchange(0.125),
             ([0.0; PROCESS_CHUNK], [0.0; PROCESS_CHUNK])
         );
+        assert!(!meters.take_output_activity(), "mute silences activity");
         params.tuning.stop();
         params.muted.store(false, Ordering::Relaxed);
         params.tuning.set_comparison(Comparison::Processed, false);
@@ -320,6 +322,18 @@ mod tests {
         assert_eq!(
             exchange(0.5),
             ([0.5; PROCESS_CHUNK], [0.125; PROCESS_CHUNK])
+        );
+        assert!(
+            meters.take_output_activity(),
+            "live main output lights activity"
+        );
+        assert_eq!(
+            exchange(0.0),
+            ([0.0; PROCESS_CHUNK], [0.125; PROCESS_CHUNK])
+        );
+        assert!(
+            !meters.take_output_activity(),
+            "monitor-only replay must not light activity"
         );
         params.publish_filters(&[FilterConfig::new(
             1,
@@ -331,6 +345,14 @@ mod tests {
         let (cable, monitor) = exchange(0.5);
         assert!(cable.iter().all(|s| (*s - 0.25).abs() < 1e-6));
         assert!(monitor.iter().all(|s| (*s - 0.0625).abs() < 1e-6));
+        assert!(meters.take_output_activity());
+        // Incoming energy above the threshold can be filtered below it.
+        let (quiet, _) = exchange(0.004);
+        assert!(quiet.iter().all(|s| (*s - 0.002).abs() < 1e-6));
+        assert!(
+            !meters.take_output_activity(),
+            "activity follows the filtered output, not input"
+        );
         params.tuning.set_comparison(Comparison::Original, false);
         let (_, monitor) = exchange(0.5);
         assert_eq!(monitor, [0.125; PROCESS_CHUNK]);
