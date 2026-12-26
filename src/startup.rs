@@ -4,6 +4,9 @@
 pub(crate) enum Status {
     Disabled,
     Enabled,
+    // The Windows entry exists but does not launch this executable/command.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    OtherCommand,
     // Windows has no equivalent pending-approval registration state.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     RequiresApproval,
@@ -14,7 +17,10 @@ pub(crate) enum Status {
 
 impl Status {
     pub(crate) fn is_registered(self) -> bool {
-        matches!(self, Self::Enabled | Self::RequiresApproval)
+        matches!(
+            self,
+            Self::Enabled | Self::RequiresApproval | Self::OtherCommand
+        )
     }
 }
 

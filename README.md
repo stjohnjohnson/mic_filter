@@ -308,11 +308,18 @@ Combine it with **Start processing on launch** to start the audio engine, and
 those two options so they apply on the next launch. Verify your selected devices
 before enabling automatic audio processing.
 
+If automatic processing cannot open its devices, settings stays visible even
+when **Start minimized to tray** is enabled. Once your devices are ready, click
+**Start** to retry. Device startup is attempted once; there is no automatic retry.
+
 On Windows, registration uses only your account's startup entry and needs no
 administrator access. Windows can independently disable it in **Settings → Apps
 → Startup** or Task Manager; re-enable **Mic Processor** there if necessary.
 Keep the executable in a stable location. If you move it, open the new copy and
 toggle **Launch at login** off and on to update the registered path.
+The panel warns when the registered command differs from the currently open
+copy and reminds you to check Windows' separate startup permission. The app never
+overrides a Windows startup disable.
 
 On macOS 13 or later, open the packaged **Mic Processor.app** (for local builds,
 use `scripts/run-macos.sh`). Bare `cargo run` executables cannot register as a

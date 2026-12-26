@@ -64,11 +64,19 @@ impl StartupPreference {
             Ok(Status::NotFound) => {
                 ui.small("No macOS login item found. Enable to register this copy of the app.");
             }
+            Ok(Status::OtherCommand) => {
+                ui.colored_label(
+                    egui::Color32::YELLOW,
+                    "Startup points to a different command or app copy. Turn this off and on to register this copy.",
+                );
+            }
             _ => {}
         }
         if let Some(error) = &self.error {
             ui.colored_label(egui::Color32::YELLOW, error);
         }
+        #[cfg(windows)]
+        ui.small("This controls registration. Windows can separately disable it in Settings → Apps → Startup.");
     }
 }
 
@@ -136,6 +144,16 @@ mod tests {
             assert!(enabled);
             Ok(Status::Enabled)
         });
+        assert_eq!(preference.status, Ok(Status::Enabled));
+    }
+
+    #[test]
+    fn a_stale_windows_command_can_be_removed_before_registering_this_copy() {
+        let mut preference = StartupPreference::from_status(Ok(Status::OtherCommand));
+        assert!(preference.status.as_ref().unwrap().is_registered());
+        preference.apply_with(false, |_| Ok(Status::Disabled));
+        assert_eq!(preference.status, Ok(Status::Disabled));
+        preference.apply_with(true, |_| Ok(Status::Enabled));
         assert_eq!(preference.status, Ok(Status::Enabled));
     }
 }

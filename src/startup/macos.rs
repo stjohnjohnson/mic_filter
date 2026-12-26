@@ -8,6 +8,10 @@ use objc2_foundation::{MainThreadMarker, NSBundle, NSError};
 
 use super::Status;
 
+#[cfg(test)]
+#[path = "macos_tests.rs"]
+mod tests;
+
 #[link(name = "ServiceManagement", kind = "framework")]
 unsafe extern "C" {}
 
@@ -49,7 +53,11 @@ pub(super) fn status() -> Result<Status> {
 
 pub(super) fn set_enabled(enabled: bool) -> Result<Status> {
     let service = service()?;
-    let current = service_status(&service)?;
+    set_service_enabled(&service, enabled)
+}
+
+fn set_service_enabled(service: &AnyObject, enabled: bool) -> Result<Status> {
+    let current = service_status(service)?;
     if current.is_registered() == enabled {
         return Ok(current);
     }
@@ -57,12 +65,12 @@ pub(super) fn set_enabled(enabled: bool) -> Result<Status> {
     // autoreleasing NSError** out parameter, handled by objc2's Result bridge.
     let result: Result<(), Retained<NSError>> = unsafe {
         if enabled {
-            msg_send![&*service, registerAndReturnError: _]
+            msg_send![service, registerAndReturnError: _]
         } else {
-            msg_send![&*service, unregisterAndReturnError: _]
+            msg_send![service, unregisterAndReturnError: _]
         }
     };
-    let updated = service_status(&service)?;
+    let updated = service_status(service)?;
     // Registration can be denied pending approval. Retain the registered state
     // and tell the user where to grant approval rather than claiming it is active.
     if let Err(error) = result
