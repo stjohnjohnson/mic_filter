@@ -6,6 +6,7 @@ mod filters;
 mod graphic_eq;
 mod panels;
 mod profiles;
+mod startup;
 mod state;
 mod tray;
 mod tuning;

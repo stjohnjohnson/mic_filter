@@ -295,6 +295,32 @@ To launch with only the tray icon, enable **Startup → Start minimized to tray*
 click **Save**, then restart the app. If the tray icon cannot be created,
 tray-only hiding is disabled so the app remains accessible.
 
+### Launch automatically at login
+
+Enable **Startup → Launch at login** to open Mic Processor whenever you sign in
+after starting or restarting your computer. It is off by default and applies
+immediately; no **Save** is needed. Uncheck it to remove the startup registration.
+Any registration error appears beside the checkbox. This starts the app in your
+desktop session, after sign-in.
+
+Combine it with **Start processing on launch** to start the audio engine, and
+**Start minimized to tray** to keep settings hidden. Click **Save** after changing
+those two options so they apply on the next launch. Verify your selected devices
+before enabling automatic audio processing.
+
+On Windows, registration uses only your account's startup entry and needs no
+administrator access. Windows can independently disable it in **Settings → Apps
+→ Startup** or Task Manager; re-enable **Mic Processor** there if necessary.
+Keep the executable in a stable location. If you move it, open the new copy and
+toggle **Launch at login** off and on to update the registered path.
+
+On macOS 13 or later, open the packaged **Mic Processor.app** (for local builds,
+use `scripts/run-macos.sh`). Bare `cargo run` executables cannot register as a
+login item. If approval is required, the panel directs you to **System Settings
+→ General → Login Items**. The checkbox refreshes the OS registration status
+while the Startup panel is visible; ordinary launches and saving settings do not
+register or re-enable the login item. Disable the option before removing the app.
+
 ### Download a Windows build from GitHub Actions
 
 The **Windows build** workflow runs on pushes to `main`, pull requests,

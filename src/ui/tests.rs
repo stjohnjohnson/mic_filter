@@ -23,6 +23,9 @@ pub(super) fn app(config: AppConfig) -> MicProcessorApp {
             quit_requested: false,
             next_filter_id: 10,
             profile_ui: super::profiles::ProfileUi::default(),
+            startup: super::startup::StartupPreference::from_status(Ok(
+                crate::startup::Status::Disabled,
+            )),
         },
     }
 }

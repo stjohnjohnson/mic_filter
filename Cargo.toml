@@ -32,7 +32,7 @@ windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "W
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5"
 objc2-app-kit = { version = "0.2", features = ["NSApplication", "NSImage", "NSAppearance", "NSBitmapImageRep"] }
-objc2-foundation = { version = "0.2", features = ["NSData"] }
+objc2-foundation = { version = "0.2", features = ["NSData", "NSBundle", "NSError"] }
 
 [build-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
@@ -52,4 +52,9 @@ opt-level = 3
 [[test]]
 name = "macos_dock_icon"
 path = "tests/macos_dock_icon.rs"
+harness = false
+
+[[test]]
+name = "macos_startup"
+path = "tests/macos_startup.rs"
 harness = false

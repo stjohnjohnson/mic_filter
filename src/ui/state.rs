@@ -16,6 +16,7 @@ pub struct AppState {
     pub quit_requested: bool,
     pub(super) next_filter_id: u64,
     pub(super) profile_ui: super::profiles::ProfileUi,
+    pub(super) startup: super::startup::StartupPreference,
 }
 
 impl AppState {
@@ -45,6 +46,7 @@ impl AppState {
             quit_requested: false,
             next_filter_id,
             profile_ui: super::profiles::ProfileUi::default(),
+            startup: super::startup::StartupPreference::new(),
         }
     }
 
