@@ -311,7 +311,8 @@ VB-CABLE route. Those still need a Windows hardware check.
 ### Download a Mac build from GitHub Actions
 
 For **Apple silicon Macs**; no Rust or build tools are needed. Main pushes and
-manual runs publish downloads for 30 days. Pull requests validate only.
+manual runs publish downloads for 30 days. PR Mac checks are advisory and do not
+publish downloads or gate merging.
 
 1. In GitHub **Actions → macOS build**, open a successful main or manual run
    and download **mic-filter-macos-arm64** while signed in.

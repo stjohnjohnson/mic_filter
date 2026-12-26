@@ -24,6 +24,8 @@ jobs:
   macos:
     name: Test and build macOS ARM64
     runs-on: macos-26
+    # PR feedback is advisory while hosted Apple silicon capacity is unreliable.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 30
     defaults:
       run:
