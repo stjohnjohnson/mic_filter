@@ -5,6 +5,14 @@ use super::*;
 use crate::audio::{AudioEngine, LevelMeters};
 use crate::config::{AppConfig, LiveParams};
 
+#[test]
+fn failed_automatic_processing_keeps_settings_visible() {
+    assert!(!hide_on_launch(true, true, false));
+    assert!(hide_on_launch(true, true, true));
+    assert!(hide_on_launch(true, false, false));
+    assert!(!hide_on_launch(false, true, true));
+}
+
 pub(super) fn app(config: AppConfig) -> MicProcessorApp {
     let params = LiveParams::from_config(&config);
     let meters = LevelMeters::new();
@@ -23,6 +31,9 @@ pub(super) fn app(config: AppConfig) -> MicProcessorApp {
             quit_requested: false,
             next_filter_id: 10,
             profile_ui: super::profiles::ProfileUi::default(),
+            startup: super::startup::StartupPreference::from_status(Ok(
+                crate::startup::Status::Disabled,
+            )),
         },
     }
 }

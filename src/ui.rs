@@ -6,6 +6,7 @@ mod filters;
 mod graphic_eq;
 mod panels;
 mod profiles;
+mod startup;
 mod state;
 mod tray;
 mod tuning;
@@ -17,6 +18,10 @@ mod tests;
 
 pub use state::AppState;
 pub(crate) use tray::TrayController;
+
+fn hide_on_launch(start_minimized: bool, start_processing: bool, engine_running: bool) -> bool {
+    start_minimized && (!start_processing || engine_running)
+}
 
 pub struct MicProcessorApp {
     pub state: AppState,
@@ -31,7 +36,14 @@ impl MicProcessorApp {
         tray: TrayController,
         cc: &eframe::CreationContext<'_>,
     ) -> Self {
-        let window = window::WindowState::new(tray.is_available(), state.config.start_minimized);
+        // Keep a failed automatic audio start visible so its error can be acted
+        // on. Intentionally starting stopped may still use tray-only startup.
+        let start_hidden = hide_on_launch(
+            state.config.start_minimized,
+            state.config.start_processing,
+            state.engine.is_running(),
+        );
+        let window = window::WindowState::new(tray.is_available(), start_hidden);
         Self {
             state,
             tray: Some(tray),

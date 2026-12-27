@@ -5,6 +5,7 @@ mod audio;
 mod config;
 mod dsp;
 mod icons;
+mod startup;
 mod ui;
 
 use std::rc::Rc;

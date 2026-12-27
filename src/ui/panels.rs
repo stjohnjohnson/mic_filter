@@ -236,6 +236,7 @@ impl AppState {
         egui::CollapsingHeader::new("Startup")
             .default_open(true)
             .show(ui, |ui| {
+                self.startup.show(ui);
                 ui.checkbox(
                     &mut self.config.start_processing,
                     "Start processing on launch",
