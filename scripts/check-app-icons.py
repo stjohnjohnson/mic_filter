@@ -11,7 +11,7 @@ import sys
 from icon_paths import add_arguments, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRE_APPEARANCES = False
+REQUIRE_APPEARANCES = True
 
 
 def check_bundle(plist_path, resources, generated, packaged=False):

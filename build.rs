@@ -27,6 +27,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                     .to_str()
                     .ok_or("invalid icon path")?,
             )
+            .set_icon_with_id(
+                output
+                    .join("app/mic-processor-dark.ico")
+                    .to_str()
+                    .ok_or("invalid icon path")?,
+                "2",
+            )
             .compile()?;
     }
     Ok(())

@@ -10,6 +10,7 @@ pub(super) fn app(config: AppConfig) -> MicProcessorApp {
     let meters = LevelMeters::new();
     MicProcessorApp {
         tray: None,
+        app_icon: None,
         window: window::WindowState::new(false, false),
         state: AppState {
             config,
